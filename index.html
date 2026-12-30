@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>House of Mirrors</title>
+<meta name="description" content="A touch game for iPhone that plays by the rules of Black Box. Fire lasers from the numbered rim of an 8 by 8 or 10 by 10 board, read where they come out, and work out where the hidden mirror balls are. Ray-traced chrome balls on color-shift paint in a starfield, ten laser styles, solo, two players or training.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mirrors">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#03050c">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f2f5fc;--quiet:#a9b5d0;--panel:#0a0f20;--line:#26304e;--shift:linear-gradient(100deg,#1fb573,#2b6cf0 50%,#9a45e0)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:none;background:#03050c;color:var(--ink);font:16px/1.4 Barlow,"Avenir Next Condensed",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+#gl,#fx{position:fixed;left:0;top:0;width:100%;height:100%}
+#fx{touch-action:none}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;padding:max(8px,env(safe-area-inset-top)) env(safe-area-inset-right) max(10px,env(safe-area-inset-bottom)) env(safe-area-inset-left);pointer-events:none}
+#app button{pointer-events:auto}
+header{display:flex;align-items:end;gap:14px;padding:0 14px 3px}
+h1{margin:0;font-size:20px;line-height:1.05;font-weight:600;background:var(--shift);-webkit-background-clip:text;background-clip:text;color:transparent;filter:brightness(1.35)}
+#role,dt{font-size:13px;color:var(--quiet)}
+dl{display:flex;gap:16px;margin:0 0 0 auto;text-align:right}
+dl div{display:flex;flex-direction:column-reverse}
+dd{margin:0;font-size:22px;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums}
+#say{display:grid;align-content:end;justify-items:center;height:92px;padding:0 12px 5px;text-align:center}
+#callout{width:min(100%,360px);height:auto;aspect-ratio:470/84}
+#msg{margin:0;font-size:15px;line-height:1.25;text-shadow:0 0 6px #03050c,0 0 3px #03050c}
+#tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px;width:100%;max-width:520px;margin:auto}
+button{font:600 15px/1.15 Barlow,"Avenir Next Condensed",sans-serif;color:var(--ink);background:#111830;border:1px solid var(--line);border-radius:12px;min-height:46px;padding:6px 8px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:active{filter:brightness(1.4)}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{border-color:#8fb4ff;background:#24386e;box-shadow:inset 0 0 0 1px #8fb4ff}
+button:disabled{opacity:.42}
+.primary{grid-column:1/-1;background:var(--shift);border:0;min-height:48px;font-size:17px}
+#shade{position:fixed;inset:0}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:auto;max-height:82%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom))}
+/* Low enough that the board stays in sight while the laser is tuned. */
+#laserSheet{max-height:46%}
+.sheet h2{margin:0;font-size:20px;font-weight:600}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.close{min-width:72px;min-height:44px}
+h3{margin:16px 0 8px;font-size:16px;font-weight:600}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-bottom:8px}
+.pick{display:grid;grid-template-columns:42px 1fr;align-items:center;gap:8px;margin-bottom:8px;color:var(--quiet)}
+.pick .row{margin:0}
+#counts{gap:4px}#counts button{padding:6px 0;font-size:17px}
+#skins{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin:12px -16px 0;padding-inline:16px}
+#skins button{flex:none;width:122px;font-size:13px}
+#skins canvas{display:block;width:100%;height:26px;border-radius:6px;margin-bottom:5px}
+label{display:grid;grid-template-columns:92px 1fr 34px;align-items:center;gap:10px;min-height:44px;color:var(--quiet)}
+output{color:var(--ink);font-weight:700;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:var(--shift)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10.5px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff,#b6c2d8 45%,#4a5772);box-shadow:0 1px 5px #000}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:40px 1fr auto;column-gap:10px;align-items:center;padding:5px 0}
+li canvas{width:40px;height:40px;grid-row:span 2}
+li b{align-self:end;line-height:1.1}li span{grid-column:2;align-self:start;font-size:14px;color:var(--quiet)}li i{grid-column:3;grid-row:1/3;font-style:normal;color:var(--quiet)}
+.full{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#050918f2;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+.full>div{max-width:520px;margin:auto}
+.full h2{font-size:28px;line-height:1.1;font-weight:600;margin:0 0 8px}
+.full p{margin:0 0 12px}
+.kind{display:grid;grid-template-columns:60px 1fr;gap:14px;align-items:center;margin:10px 0}
+.kind canvas{width:60px;height:60px}.kind p{margin:0}
+.full .primary{width:100%;margin-top:6px}
+#curtain{display:grid;place-content:center;text-align:center;background:#050918}
+#loading{position:fixed;inset:0;display:grid;place-content:center;background:#03050c;color:var(--quiet);padding:30px;text-align:center}
+@media (orientation:landscape) and (max-height:560px){
+#app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 300px}
+#stage{grid-row:1/4;grid-column:1}header,#say,#tools{grid-column:2}
+header{flex-wrap:wrap;gap:4px 14px}dl{margin:0}#say{height:auto}
+}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<canvas id="fx" role="img" aria-label="The board: a grid of squares with numbered ports around the rim"></canvas>
+
+<div id="app">
+  <header>
+    <div><h1>House of Mirrors</h1><span id="role"></span></div>
+    <dl>
+      <div><dt>Score</dt><dd id="score">0</dd></div>
+      <div><dt>Placed</dt><dd id="placed">0/4</dd></div>
+      <div><dt id="bestLabel">Best</dt><dd id="best">–</dd></div>
+    </dl>
+  </header>
+  <div id="stage"></div>
+  <div id="say"><canvas id="callout" role="img" hidden></canvas><p id="msg" aria-live="polite"></p></div>
+  <div id="tools">
+    <button id="action" class="primary">Check my answer</button>
+    <button id="test" aria-pressed="false">Test shot</button>
+    <button id="cross" aria-pressed="false">Cross off</button>
+    <button id="laser">Laser</button>
+    <button id="menu">Menu</button>
+  </div>
+</div>
+
+<div id="shade" hidden></div>
+
+<section id="laserSheet" class="sheet" aria-label="Laser" hidden>
+  <div class="top"><h2>Laser</h2><button class="close">Done</button></div>
+  <label>Ball contact <input id="contact" type="range" min="0" max="100" step="1"><output id="contactValue">32</output></label>
+  <label>Speed <input id="speed" type="range" min="0.3" max="3" step="0.1"></label>
+  <label>Thickness <input id="width" type="range" min="0.5" max="2" step="0.05"></label>
+  <label>Brightness <input id="brightness" type="range" min="0.4" max="2" step="0.05"></label>
+  <div id="skins"></div>
+</section>
+
+<section id="menuSheet" class="sheet" aria-label="Menu" hidden>
+  <div class="top"><h2>Menu</h2><button class="close">Done</button></div>
+  <h3>New game</h3>
+  <div class="pick"><span>Grid</span><div class="row"><button data-size="8">8 × 8</button><button data-size="10">10 × 10</button></div></div>
+  <div class="pick"><span>Balls</span><div class="row" id="counts"></div></div>
+  <div class="row"><button id="solo">Play solo</button><button id="duel">Two players</button><button id="train">Training</button></div>
+  <div class="row"><button id="how">How to play</button><button id="sound">Sound is on</button></div>
+  <h3>Beam log</h3>
+  <p id="noShots">Tap a number to fire the laser. Every shot is listed here.</p>
+  <ul id="log"></ul>
+</section>
+
+<section id="rules" class="full" aria-label="How to play" hidden><div>
+  <h2>Find the hidden mirror balls</h2>
+  <p>Mirror balls are hidden on the grid. Fire lasers in from the numbered rim, read where they come out, and work out where the balls must be. Lowest score wins.</p>
+  <div class="kind"><canvas data-kind="blast" width="120" height="120"></canvas><p><b>Blast</b>, 1 point. The laser ran straight into a ball and never came out.</p></div>
+  <div class="kind"><canvas data-kind="lock" width="120" height="120"></canvas><p><b>Mirror Lock</b>, 1 point. The laser came back to where it was fired from.</p></div>
+  <div class="kind"><canvas data-kind="ricochet" width="120" height="120"></canvas><p><b>Ricochet</b>, 2 points. The laser left somewhere else. Both ends get the same space symbol. A ball turns a passing laser 90° away before it reaches the square diagonal to it.</p></div>
+  <p><b>Tap a number</b> to fire. The laser is drawn bouncing off the balls you have placed; the marker that follows is what really happened. If they disagree, your layout is wrong.</p>
+  <p><b>Tap a square</b> to place or remove a ball, and drag a ball to move it. Not sure of your aim? Hold, slide to the right spot, and let go.</p>
+  <p><b>Test shot</b> tries your layout for free. <b>Cross off</b> marks squares you have ruled out. Each misplaced ball costs 5 points when you check your answer.</p>
+  <p><b>Training</b>, in the Menu, lets you put balls anywhere and see how the laser reacts to them. Nothing is hidden or scored.</p>
+  <button id="play" class="primary">Play</button>
+</div></section>
+
+<section id="curtain" class="full" hidden><div>
+  <h2 id="curtainTitle"></h2><p id="curtainText"></p>
+  <button id="start" class="primary">Start seeking</button>
+</div></section>
+
+<div id="loading">Polishing the mirrors…</div>
+
+<script src="rules.js?v=202612300026"></script>
+<script src="markers.js?v=202612300026"></script>
+<script src="scene.js?v=202612300026"></script>
+<script src="app.js?v=202612300026"></script>
+</body>
+</html>
