@@ -121,7 +121,7 @@ function hide() {
 function restore() {
   const p = game.phase; Scene.useGrid(game.size); Scene.showRound(game, true);
   Scene.setBalls(p === 'hide' || p === 'open' ? game.hidden : p === 'seek' || p === 'train' ? game.guesses : new Set());
-  if (p === 'open') { Scene.wrong = [...game.guesses].filter(g => !game.hidden.has(g)); Scene.refresh(); say('Tap any number to see the real path.'); }
+  if (p === 'open') { Scene.showAnswer(game.hidden, game.guesses); say('Tap any number to see the real path.'); }
   else if (p === 'train') say(`Place 1 to ${game.balls} balls, then tap any number to see what the laser does.`);
   else if (p === 'hide') say(`Hide ${game.balls} balls, then pass the phone.`); else say('Tap a number to fire. Tap a square to place a ball.');
   if (p === 'pass') curtain(); hud(); save();
@@ -193,9 +193,9 @@ function moveBall(from, to) {
   if (game.phase === 'train') forget(); else land(); Scene.cancelBeam(); clearCallout(); set.delete(from); set.add(to); if (game.notes.delete(to)) Scene.refresh(); Sound.play('place'); save(); return true;
 }
 function reveal() {
-  land(); wipe(); game.phase = 'open'; Scene.setBalls(game.hidden); Scene.wrong = [...game.guesses].filter(g => !game.hidden.has(g)); Scene.refresh();
+  land(); wipe(); game.phase = 'open'; Scene.showAnswer(game.hidden, game.guesses);
   const missed = misplaced(), total = score();
-  let verdict = missed ? `${missed} misplaced, ${missed * 5} penalty points. Final score ${total}.` : `Perfect. You found every ball for ${total} points.`;
+  let verdict = missed ? `${missed} misplaced, ${missed * 5} penalty points. Final score ${total}. ${missed === 1 ? 'The glowing ball shows where it' : 'The glowing balls show where they'} belonged.` : `Perfect. You found every ball for ${total} points.`;
   Sound.play(missed ? 'blast' : 'win');
   if (game.duel) {
     game.scores[game.seeker] = total; const [a, b] = game.scores;

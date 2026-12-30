@@ -339,7 +339,7 @@ const linear = v => [16, 8, 0].map(b => (((v >> b) & 255) / 255) ** 2);
 const LINGER = 2.4, BEAM_SPEED = 5.5;
 
 const Scene = {
-  cam: new Camera(), time: 0, last: 0, round: null, wrong: null, hover: null, loupe: null, beam: null, lastTrace: null,
+  cam: new Camera(), time: 0, last: 0, round: null, wrong: null, missed: null, hover: null, loupe: null, beam: null, lastTrace: null,
   born: new Map(), impacts: [], ripple: { at: [0, 0], age: 99 }, scale: Math.min(devicePixelRatio || 1, 2), slow: 0, C: new Float32Array(416),
   opts: { skin: 0, width: 1, brightness: 1, speed: 1, contact: 0.32 }, onStrike() {},
   balls: EARTH.map(c => ({ cell: null, at: [0, 0], h: 0, v: 0, r: 0, e: 0, tint: linear(c), held: false })),
@@ -407,12 +407,18 @@ const Scene = {
     }
     const cross = ([x, y], r, s, w) => { seg(g, s, w, x - r, y - r, x + r, y + r); seg(g, s, w, x - r, y + r, x + r, y - r); };
     this.round?.notes.forEach(n => cross(cellCentre(n), 0.14, rgb(0xFFFFFF, 0.75), 0.055));
+    this.missed?.forEach(n => { oval(g, null, rgb(0xFFE9A8, 0.35), 0.14, ...cellCentre(n), 0.42, 0.42); oval(g, null, rgb(0xFFF6D8), 0.05, ...cellCentre(n), 0.42, 0.42); });
     this.wrong?.forEach(n => { oval(g, rgb(0x300408, 0.75), rgb(0xFF4050), 0.05, ...cellCentre(n), 0.34, 0.34); cross(cellCentre(n), 0.16, rgb(0xFF6070), 0.07); });
     if (!this.ready) return;
     const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.decalTex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   },
-  showRound(round, landed) { this.round = round; this.wrong = null; this.born.clear(); if (landed) round?.byPort.forEach((_, p) => this.born.set(p, this.time - 1)); this.refresh(); },
+  showRound(round, landed) { this.round = round; this.wrong = this.missed = null; this.born.clear(); if (landed) round?.byPort.forEach((_, p) => this.born.set(p, this.time - 1)); this.refresh(); },
+  // Marks the bad guesses, and lights the balls that were not found until the next game.
+  showAnswer(answer, guesses) {
+    this.wrong = [...guesses].filter(n => !answer.has(n)); this.missed = new Set([...answer].filter(n => !guesses.has(n)));
+    this.setBalls(answer); this.refresh();
+  },
   markerAppeared(shot) { this.born.set(shot.entry, this.time); if (shot.exit) this.born.set(shot.exit, this.time); this.ripple = { at: portCentre(shot.entry), age: 0 }; this.refresh(); },
 
   setBalls(cells) {
@@ -455,7 +461,7 @@ const Scene = {
 
   frame(now) {
     if (!this.ready || !this.free) return;
-    const raw = now - this.last, b = this.beam, busy = b || this.ripple.age < 2 || this.hover || this.balls.some(q => q.held || q.h > 0 || q.e > 0 || (q.cell === null && q.r > 0));
+    const raw = now - this.last, b = this.beam, busy = b || this.ripple.age < 2 || this.hover || this.balls.some(q => q.held || q.h > 0 || (q.e > 0 && !this.missed?.has(q.cell)) || (q.cell === null && q.r > 0));
     if (!busy && raw < 0.030) return;            // half rate when nothing moves, to save the battery
     this.last = now; const dt = Math.min(raw, 0.1); this.time += dt;
     // If the phone cannot keep up, draw the scene with fewer pixels; the overlay stays sharp.
@@ -470,6 +476,7 @@ const Scene = {
       if (q.held) { q.h = 0.35; q.v = 0; }
       else if (q.h > 0 || q.v > 0) { q.v -= 26 * dt; q.h += q.v * dt; if (q.h <= 0) { q.h = 0; q.v = q.v < -2.5 ? -q.v * 0.35 : 0; } }
       q.e = b?.lit.has(q.cell) ? Math.min(1, q.e + dt * 14) : Math.max(0, q.e - dt * 0.45);
+      if (!b?.lit.has(q.cell) && this.missed?.has(q.cell)) q.e = Math.max(q.e, 0.82 + 0.18 * Math.sin(this.time * 3));   // a missed ball keeps glowing
     }
     if (b) {
       if (b.head < b.total) { b.head = Math.min(b.total, b.head + dt * BEAM_SPEED * this.opts.speed); this.strike(b, this.time); }
